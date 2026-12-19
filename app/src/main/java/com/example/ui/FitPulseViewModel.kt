@@ -103,7 +103,13 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
     private val soundCueManager = SoundCueManager()
     private val voiceCoach = VoiceCoachManager(application)
 
-    private val _firebaseUser = MutableStateFlow<FirebaseUser?>(Firebase.auth.currentUser)
+    private val _firebaseUser = MutableStateFlow<FirebaseUser?>(
+        try {
+            Firebase.auth.currentUser
+        } catch (_: Exception) {
+            null
+        }
+    )
     val firebaseUser: StateFlow<FirebaseUser?> = _firebaseUser.asStateFlow()
 
     private val _cloudSyncError = MutableStateFlow<String?>(null)
@@ -112,9 +118,13 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
     private var timerJob: Job? = null
 
     init {
-        Firebase.auth.addAuthStateListener { auth ->
-            _firebaseUser.value = auth.currentUser
-        }
+        try {
+            Firebase.auth.addAuthStateListener { auth ->
+                try {
+                    _firebaseUser.value = auth.currentUser
+                } catch (_: Exception) {}
+            }
+        } catch (_: Exception) {}
     }
 
     private val coreFlow = combine(
@@ -248,34 +258,40 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
 
     fun onAuthSuccess() {
         viewModelScope.launch {
-            val user = Firebase.auth.currentUser
-            if (user != null) {
-                val name = user.displayName ?: "Athlete"
-                val email = user.email ?: ""
-                repository.saveAccount(
-                    name = name,
-                    contact = email,
-                    channel = VerificationChannel.EMAIL,
-                    passwordRaw = "",
-                    verified = true,
-                    twoFactorEnabled = false,
-                    backupCode = "",
-                    biometricEnabled = mainState.value.prefs.biometricEnabled,
-                )
-                // Sync to firestore
-                val prefs = mainState.value.prefs
-                userProfileRepository.saveProfile(
-                    displayName = name,
-                    email = email,
-                    currentWeightKg = prefs.currentWeightKg,
-                    goalWeightKg = prefs.goalWeightKg,
-                    weightUnit = prefs.weightUnit,
-                    fitnessLevel = prefs.fitnessLevel,
-                    safetyAccepted = prefs.safetyAccepted,
-                )
+            try {
+                val user = Firebase.auth.currentUser
+                if (user != null) {
+                    val name = user.displayName ?: "Athlete"
+                    val email = user.email ?: ""
+                    repository.saveAccount(
+                        name = name,
+                        contact = email,
+                        channel = VerificationChannel.EMAIL,
+                        passwordRaw = "",
+                        verified = true,
+                        twoFactorEnabled = false,
+                        backupCode = "",
+                        biometricEnabled = false,
+                    )
+                    val prefs = mainState.value.prefs
+                    try {
+                        userProfileRepository.saveProfile(
+                            displayName = name,
+                            email = email,
+                            currentWeightKg = prefs.currentWeightKg,
+                            goalWeightKg = prefs.goalWeightKg,
+                            weightUnit = prefs.weightUnit,
+                            fitnessLevel = prefs.fitnessLevel,
+                            safetyAccepted = prefs.safetyAccepted,
+                        )
+                    } catch (_: Exception) {}
+                }
+                _showAuthModalFromSettings.value = false
+                _snackbarMessage.value = "Signed in successfully!"
+            } catch (e: Exception) {
+                _showAuthModalFromSettings.value = false
+                _snackbarMessage.value = "Signed in locally (warning: ${e.localizedMessage})"
             }
-            _showAuthModalFromSettings.value = false
-            _snackbarMessage.value = "Signed in successfully with Google!"
         }
     }
 
