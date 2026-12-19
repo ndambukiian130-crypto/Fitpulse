@@ -1,11 +1,13 @@
 package com.example.ui
 
 import android.app.Application
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.audio.SoundCueManager
 import com.example.audio.VoiceCoachManager
+import com.example.auth.signOutFirebaseAndCredentials
 import com.example.data.local.CustomRoutineEntity
 import com.example.data.local.FitPulseDatabase
 import com.example.data.local.PreferencesManager
@@ -99,7 +101,13 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
     private val db = FitPulseDatabase.getInstance(application)
     private val prefsManager = PreferencesManager(application)
     private val repository = FitPulseRepository(db.fitPulseDao(), prefsManager)
-    private val userProfileRepository = UserProfileRepository(application)
+    private val userProfileRepository: UserProfileRepository? by lazy {
+        try {
+            UserProfileRepository(application)
+        } catch (_: Exception) {
+            null
+        }
+    }
     private val soundCueManager = SoundCueManager()
     private val voiceCoach = VoiceCoachManager(application)
 
@@ -275,7 +283,7 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
                     )
                     val prefs = mainState.value.prefs
                     try {
-                        userProfileRepository.saveProfile(
+                        userProfileRepository?.saveProfile(
                             displayName = name,
                             email = email,
                             currentWeightKg = prefs.currentWeightKg,
@@ -287,7 +295,7 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
                     } catch (_: Exception) {}
                 }
                 _showAuthModalFromSettings.value = false
-                _snackbarMessage.value = "Signed in successfully!"
+                _snackbarMessage.value = "Signed in with Google!"
             } catch (e: Exception) {
                 _showAuthModalFromSettings.value = false
                 _snackbarMessage.value = "Signed in locally (warning: ${e.localizedMessage})"
@@ -320,17 +328,23 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
                 fitnessLevel = fitnessLevel,
                 safetyAccepted = true,
             )
-            val user = Firebase.auth.currentUser
+            val user = try {
+                Firebase.auth.currentUser
+            } catch (_: Exception) {
+                null
+            }
             if (user != null) {
-                userProfileRepository.saveProfile(
-                    displayName = name,
-                    email = user.email,
-                    currentWeightKg = currentWeightKg,
-                    goalWeightKg = goalWeightKg,
-                    weightUnit = weightUnit,
-                    fitnessLevel = fitnessLevel,
-                    safetyAccepted = true,
-                )
+                try {
+                    userProfileRepository?.saveProfile(
+                        displayName = name,
+                        email = user.email,
+                        currentWeightKg = currentWeightKg,
+                        goalWeightKg = goalWeightKg,
+                        weightUnit = weightUnit,
+                        fitnessLevel = fitnessLevel,
+                        safetyAccepted = true,
+                    )
+                } catch (_: Exception) {}
             }
             _selectedTab.value = MainTab.WORKOUTS
         }
@@ -400,11 +414,15 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun signOutToGuest() {
+    fun signOutToGuest(credentialManager: CredentialManager? = null) {
         viewModelScope.launch {
-            try {
-                Firebase.auth.signOut()
-            } catch (_: Exception) {}
+            if (credentialManager != null) {
+                signOutFirebaseAndCredentials(credentialManager)
+            } else {
+                try {
+                    Firebase.auth.signOut()
+                } catch (_: Exception) {}
+            }
             repository.preferencesManager.signOutToGuest()
             _snackbarMessage.value = "Switched to Offline Guest mode."
         }

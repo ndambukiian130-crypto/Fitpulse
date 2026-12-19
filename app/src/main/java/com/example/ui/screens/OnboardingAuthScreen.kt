@@ -2,7 +2,9 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -23,21 +26,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,15 +48,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.auth.attemptAutoSignIn
+import com.example.auth.onGoogleSignInClicked
 import com.example.data.model.FitnessLevel
 import com.example.data.model.UserPreferences
 import com.example.data.model.WeightUnit
@@ -64,17 +67,16 @@ import com.example.ui.components.AthleticPrimaryButton
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.AmberSoft
 import com.example.ui.theme.CoralDark
+import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.CoralSoft
 import com.example.ui.theme.EmeraldDark
 import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.RedAlert
+import com.example.ui.theme.Slate100
+import com.example.ui.theme.Slate200
 import com.example.ui.theme.Slate600
 import com.example.ui.theme.Slate900
 import com.example.ui.theme.SurfaceWhite
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 private enum class OnboardingStep {
     AUTH,
@@ -100,16 +102,36 @@ fun OnboardingAuthScreen(
     onDismissModal: () -> Unit,
 ) {
     var step by remember { mutableStateOf(OnboardingStep.AUTH) }
-    var isSignUp by remember { mutableStateOf(true) }
-
-    var name by remember { mutableStateOf(if (prefs.userName == "Athlete" || prefs.userName == "Guest") "" else prefs.userName) }
-    var email by remember { mutableStateOf(firebaseUserEmail ?: prefs.contactValue) }
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
+    var name by remember {
+        mutableStateOf(
+            if (prefs.userName == "Athlete" || prefs.userName == "Guest") "" else prefs.userName
+        )
+    }
+    var selectedWeightKg by remember { mutableStateOf(prefs.currentWeightKg) }
+    var selectedGoalKg by remember { mutableStateOf(prefs.goalWeightKg) }
+    var selectedUnit by remember { mutableStateOf(prefs.weightUnit) }
+    var selectedLevel by remember { mutableStateOf(prefs.fitnessLevel) }
     var authError by remember { mutableStateOf<String?>(null) }
     var isBusy by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
+    val credentialManager = remember(context) { CredentialManager.create(context) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        if (!isFirebaseSignedIn && !isModalFromSettings) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                scope = scope,
+                onAuthSuccess = {
+                    onAuthSuccess()
+                    step = OnboardingStep.PROFILE_SETUP
+                },
+                onUnauthenticated = {},
+            )
+        }
+    }
 
     BackHandler(enabled = step != OnboardingStep.AUTH && !isModalFromSettings) {
         when (step) {
@@ -191,84 +213,29 @@ fun OnboardingAuthScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 StatusPill(
-                                    text = "FIREBASE AUTH",
+                                    text = "FITPULSE ATHLETICS",
                                     icon = Icons.Default.Security,
                                     containerColor = EmeraldSoft,
                                     contentColor = EmeraldDark,
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Text(
-                                    text = if (isSignUp) "Create Account" else "Sign In",
+                                    text = "Welcome to FitPulse",
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = Slate900,
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "Firebase Email & Password Authentication",
+                                    text = "Sign in with Google to sync your profile, or train offline with local storage.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Slate600,
                                     textAlign = TextAlign.Center,
                                 )
 
-                                Spacer(Modifier.height(20.dp))
-
-                                if (isSignUp) {
-                                    OutlinedTextField(
-                                        value = name,
-                                        onValueChange = { name = it; authError = null },
-                                        label = { Text("Full Name") },
-                                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = CoralDark) },
-                                        singleLine = true,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("signup_name_input"),
-                                        shape = RoundedCornerShape(14.dp),
-                                    )
-                                    Spacer(Modifier.height(12.dp))
-                                }
-
-                                OutlinedTextField(
-                                    value = email,
-                                    onValueChange = { email = it; authError = null },
-                                    label = { Text("Email Address") },
-                                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = CoralDark) },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("auth_email_input"),
-                                    shape = RoundedCornerShape(14.dp),
-                                )
-
-                                Spacer(Modifier.height(12.dp))
-
-                                OutlinedTextField(
-                                    value = password,
-                                    onValueChange = { password = it; authError = null },
-                                    label = { Text("Password (6+ chars)") },
-                                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = CoralDark) },
-                                    trailingIcon = {
-                                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                            Icon(
-                                                if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                contentDescription = "Toggle Password",
-                                                tint = Slate600,
-                                            )
-                                        }
-                                    },
-                                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("auth_password_input"),
-                                    shape = RoundedCornerShape(14.dp),
-                                )
-
                                 if (authError != null) {
-                                    Spacer(Modifier.height(10.dp))
+                                    Spacer(Modifier.height(12.dp))
                                     Text(
                                         text = authError!!,
                                         color = RedAlert,
@@ -277,78 +244,50 @@ fun OnboardingAuthScreen(
                                     )
                                 }
 
-                                Spacer(Modifier.height(20.dp))
+                                Spacer(Modifier.height(22.dp))
 
                                 AthleticPrimaryButton(
-                                    text = if (isBusy) "Authenticating..." else if (isSignUp) "Sign Up with Email" else "Sign In with Email",
-                                    icon = Icons.Default.CheckCircle,
-                                    enabled = !isBusy && email.contains("@") && password.length >= 6,
+                                    text = if (isBusy) "Signing In..." else "Sign in with Google",
+                                    icon = Icons.Default.Security,
+                                    enabled = !isBusy,
                                     onClick = {
                                         isBusy = true
                                         authError = null
-                                        scope.launch {
-                                            try {
-                                                val auth = Firebase.auth
-                                                if (isSignUp) {
-                                                    try {
-                                                        auth.createUserWithEmailAndPassword(email.trim(), password).await()
-                                                        auth.currentUser?.sendEmailVerification()?.await()
-                                                    } catch (e: Exception) {
-                                                        // Fallback: if user already exists or operation not allowed, try sign in
-                                                        auth.signInWithEmailAndPassword(email.trim(), password).await()
-                                                    }
-                                                } else {
-                                                    auth.signInWithEmailAndPassword(email.trim(), password).await()
-                                                }
+                                        onGoogleSignInClicked(
+                                            context = context,
+                                            credentialManager = credentialManager,
+                                            scope = scope,
+                                            onAuthSuccess = {
                                                 isBusy = false
                                                 onAuthSuccess()
-                                                if (!isModalFromSettings) {
+                                                if (isModalFromSettings) {
+                                                    onDismissModal()
+                                                } else {
                                                     step = OnboardingStep.PROFILE_SETUP
                                                 }
-                                            } catch (e: Exception) {
+                                            },
+                                            onAuthError = { err ->
                                                 isBusy = false
-                                                val msg = e.localizedMessage ?: "Authentication failed."
-                                                authError = if (msg.contains("operation is not allowed")) {
-                                                    "Email/Password provider is disabled in Firebase console. Please use 'Continue Offline' or enable Email/Password in Firebase."
-                                                } else {
-                                                    msg
-                                                }
-                                            }
-                                        }
+                                                authError = err
+                                            },
+                                            onAuthCancelled = {
+                                                isBusy = false
+                                            },
+                                        )
                                     },
-                                    modifier = Modifier.testTag("email_auth_button"),
+                                    modifier = Modifier.testTag("google_signin_button"),
                                 )
 
-                                Spacer(Modifier.height(14.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = if (isSignUp) "Already have an account?" else "Need an account?",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Slate600,
-                                    )
-                                    TextButton(onClick = { isSignUp = !isSignUp }) {
-                                        Text(
-                                            text = if (isSignUp) "Sign In" else "Sign Up",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = CoralDark,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-
                                 if (!isModalFromSettings) {
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(12.dp))
                                     TextButton(
                                         onClick = {
                                             onContinueGuest()
                                             step = OnboardingStep.PROFILE_SETUP
                                         },
-                                        modifier = Modifier.testTag("continue_guest_button"),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("continue_guest_button"),
                                     ) {
                                         Text(
                                             text = "Continue Offline / Guest",
@@ -365,12 +304,16 @@ fun OnboardingAuthScreen(
                     OnboardingStep.PROFILE_SETUP -> {
                         ProfileSetupStep(
                             initialName = name,
-                            initialWeightKg = prefs.currentWeightKg,
-                            initialGoalKg = prefs.goalWeightKg,
-                            initialUnit = prefs.weightUnit,
-                            initialLevel = prefs.fitnessLevel,
+                            initialWeightKg = selectedWeightKg,
+                            initialGoalKg = selectedGoalKg,
+                            initialUnit = selectedUnit,
+                            initialLevel = selectedLevel,
                             onComplete = { resolvedName, weightKg, goalKg, unit, level ->
                                 name = resolvedName
+                                selectedWeightKg = weightKg
+                                selectedGoalKg = goalKg
+                                selectedUnit = unit
+                                selectedLevel = level
                                 step = OnboardingStep.SAFETY_DISCLAIMER
                             },
                         )
@@ -381,10 +324,10 @@ fun OnboardingAuthScreen(
                             onAccept = {
                                 onCompleteOnboarding(
                                     name.ifBlank { "Athlete" },
-                                    prefs.currentWeightKg,
-                                    prefs.goalWeightKg,
-                                    prefs.weightUnit,
-                                    prefs.fitnessLevel,
+                                    selectedWeightKg,
+                                    selectedGoalKg,
+                                    selectedUnit,
+                                    selectedLevel,
                                 )
                                 if (isModalFromSettings) onDismissModal()
                             },
@@ -407,9 +350,9 @@ private fun ProfileSetupStep(
     onComplete: (String, Float, Float, WeightUnit, FitnessLevel) -> Unit,
 ) {
     var profileName by remember { mutableStateOf(initialName.ifBlank { "Athlete" }) }
-    var weightInput by remember { mutableStateOf(initialWeightKg.toString()) }
-    var goalInput by remember { mutableStateOf(initialGoalKg.toString()) }
     var unit by remember { mutableStateOf(initialUnit) }
+    var weightInput by remember { mutableStateOf(formatWeightValue(unit.fromKg(initialWeightKg))) }
+    var goalInput by remember { mutableStateOf(formatWeightValue(unit.fromKg(initialGoalKg))) }
     var level by remember { mutableStateOf(initialLevel) }
 
     Card(
@@ -427,7 +370,7 @@ private fun ProfileSetupStep(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             StatusPill(
-                text = "STEP 2 OF 2",
+                text = "STEP 1 OF 2",
                 icon = Icons.Default.Person,
                 containerColor = CoralSoft,
                 contentColor = CoralDark,
@@ -455,6 +398,42 @@ private fun ProfileSetupStep(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                WeightUnit.entries.forEach { option ->
+                    val selected = unit == option
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                if (option != unit) {
+                                    val curKg = unit.toKg(weightInput.toFloatOrNull() ?: 74f)
+                                    val golKg = unit.toKg(goalInput.toFloatOrNull() ?: 66f)
+                                    unit = option
+                                    weightInput = formatWeightValue(option.fromKg(curKg))
+                                    goalInput = formatWeightValue(option.fromKg(golKg))
+                                }
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) CoralSoft else Slate100,
+                        border = BorderStroke(1.dp, if (selected) CoralPrimary else Slate200),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
+                            Text(
+                                text = option.name,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) CoralDark else Slate600,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 OutlinedTextField(
                     value = weightInput,
                     onValueChange = { weightInput = it },
@@ -475,21 +454,52 @@ private fun ProfileSetupStep(
                 )
             }
 
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FitnessLevel.entries.forEach { option ->
+                    val selected = level == option
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clickable { level = option },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) EmeraldSoft else Slate100,
+                        border = BorderStroke(1.dp, if (selected) EmeraldDark else Slate200),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)) {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) EmeraldDark else Slate600,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(20.dp))
 
             AthleticPrimaryButton(
                 text = "Continue to Safety Guide",
                 icon = Icons.AutoMirrored.Filled.ArrowForward,
                 onClick = {
-                    val w = weightInput.toFloatOrNull() ?: 74f
-                    val g = goalInput.toFloatOrNull() ?: 66f
-                    onComplete(profileName, w, g, unit, level)
+                    val wKg = unit.toKg(weightInput.toFloatOrNull() ?: unit.fromKg(initialWeightKg))
+                    val gKg = unit.toKg(goalInput.toFloatOrNull() ?: unit.fromKg(initialGoalKg))
+                    onComplete(profileName, wKg, gKg, unit, level)
                 },
                 modifier = Modifier.testTag("complete_profile_button"),
             )
         }
     }
 }
+
+private fun formatWeightValue(value: Float): String =
+    if (value % 1f == 0f) value.toInt().toString() else String.format(java.util.Locale.US, "%.1f", value)
 
 @Composable
 private fun SafetyDisclaimerStep(
@@ -539,7 +549,10 @@ private fun SafetyDisclaimerStep(
                 modifier = Modifier.testTag("accept_safety_button"),
             )
             Spacer(Modifier.height(10.dp))
-            TextButton(onClick = onBack) {
+            TextButton(
+                onClick = onBack,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
                 Text("Back", color = Slate600)
             }
         }

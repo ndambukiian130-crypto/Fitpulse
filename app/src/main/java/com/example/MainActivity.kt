@@ -42,8 +42,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.FitPulseViewModel
@@ -84,6 +86,8 @@ fun FitPulseApp(viewModel: FitPulseViewModel = viewModel()) {
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val firebaseUser by viewModel.firebaseUser.collectAsStateWithLifecycle()
     val cloudSyncError by viewModel.cloudSyncError.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val credentialManager = remember(context) { CredentialManager.create(context) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(snackbarMessage) {
@@ -285,7 +289,7 @@ fun FitPulseApp(viewModel: FitPulseViewModel = viewModel()) {
                                     prefs = uiState.prefs,
                                     isFirebaseSignedIn = firebaseUser != null,
                                     onOpenAuthFlow = viewModel::openAuthFlowFromSettings,
-                                    onSignOutToGuest = viewModel::signOutToGuest,
+                                    onSignOutToGuest = { viewModel.signOutToGuest(credentialManager) },
                                     onSetWeightUnit = viewModel::setWeightUnit,
                                     onSetWorkDuration = viewModel::setWorkDuration,
                                     onSetRestDuration = viewModel::setRestDuration,

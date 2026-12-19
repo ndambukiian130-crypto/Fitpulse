@@ -174,7 +174,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(12.dp))
                     if (!prefs.isSignedIn) {
                         AthleticPrimaryButton(
-                            text = "Sign In / Verify Contact",
+                            text = "Sign In with Google",
                             icon = Icons.Default.VerifiedUser,
                             onClick = onOpenAuthFlow,
                             modifier = Modifier.testTag("settings_open_auth_button"),
@@ -378,7 +378,7 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    text = "FitPulse stores your workout logs, weigh-ins, water intake, custom routines, and timer settings locally on your device using Android Room and DataStore Preferences.\n\nWhen SUPABASE_URL and SUPABASE_ANON_KEY are configured in AI Studio Secrets, email sign-up, verification, sign-in, and TOTP 2FA connect to your Supabase project over HTTPS. Session tokens stay in memory and are not logged or written as plaintext. SMS, WhatsApp, and offline guest mode remain local.",
+                    text = "FitPulse stores your workout logs, weigh-ins, water intake, custom routines, and timer settings locally on your device using Android Room and DataStore Preferences.\n\nWhen signed in with Google, your profile preferences sync securely to Firebase Firestore over HTTPS, while offline guest mode keeps all data strictly on your device.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Slate600,
                 )

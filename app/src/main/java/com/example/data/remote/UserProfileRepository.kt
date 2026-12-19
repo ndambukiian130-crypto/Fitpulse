@@ -2,6 +2,7 @@ package com.example.data.remote
 
 import android.content.Context
 import androidx.annotation.Keep
+import com.example.R
 import com.example.data.model.FitnessLevel
 import com.example.data.model.WeightUnit
 import com.google.firebase.Firebase
@@ -51,23 +52,9 @@ class UserProfileRepository(
     private val auth: FirebaseAuth = Firebase.auth,
 ) {
     constructor(context: Context) : this(
-        run {
-            val dbId = try {
-                val resId = context.applicationContext.resources.getIdentifier(
-                    "firestore_database_id",
-                    "string",
-                    context.applicationContext.packageName,
-                )
-                if (resId != 0) context.applicationContext.getString(resId) else null
-            } catch (_: Exception) {
-                null
-            }
-            if (!dbId.isNullOrBlank()) {
-                FirebaseFirestore.getInstance(dbId)
-            } else {
-                FirebaseFirestore.getInstance()
-            }
-        }
+        FirebaseFirestore.getInstance(
+            context.applicationContext.getString(R.string.firestore_database_id)
+        )
     )
 
     private fun requireUserId(): String =
