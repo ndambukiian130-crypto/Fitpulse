@@ -23,12 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -47,15 +43,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.auth.onGoogleSignInClicked
 import com.example.data.model.FitnessLevel
 import com.example.data.model.UserPreferences
 import com.example.data.model.WeightUnit
@@ -71,10 +68,6 @@ import com.example.ui.theme.RedAlert
 import com.example.ui.theme.Slate600
 import com.example.ui.theme.Slate900
 import com.example.ui.theme.SurfaceWhite
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 private enum class OnboardingStep {
     AUTH,
@@ -100,15 +93,12 @@ fun OnboardingAuthScreen(
     onDismissModal: () -> Unit,
 ) {
     var step by remember { mutableStateOf(OnboardingStep.AUTH) }
-    var isSignUp by remember { mutableStateOf(true) }
-
     var name by remember { mutableStateOf(if (prefs.userName == "Athlete" || prefs.userName == "Guest") "" else prefs.userName) }
-    var email by remember { mutableStateOf(firebaseUserEmail ?: prefs.contactValue) }
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
     var isBusy by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
+    val credentialManager = remember(context) { CredentialManager.create(context) }
     val scope = rememberCoroutineScope()
 
     BackHandler(enabled = step != OnboardingStep.AUTH && !isModalFromSettings) {
@@ -198,7 +188,7 @@ fun OnboardingAuthScreen(
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Text(
-                                    text = if (isSignUp) "Create Account" else "Sign In",
+                                    text = "Welcome to FitPulse",
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = Slate900,
                                     fontWeight = FontWeight.Bold,
@@ -206,65 +196,10 @@ fun OnboardingAuthScreen(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Email & Password Authentication",
+                                    text = "Sign in securely with Google or continue offline",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Slate600,
                                     textAlign = TextAlign.Center,
-                                )
-
-                                Spacer(Modifier.height(20.dp))
-
-                                if (isSignUp) {
-                                    OutlinedTextField(
-                                        value = name,
-                                        onValueChange = { name = it; authError = null },
-                                        label = { Text("Full Name") },
-                                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = CoralDark) },
-                                        singleLine = true,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("signup_name_input"),
-                                        shape = RoundedCornerShape(14.dp),
-                                    )
-                                    Spacer(Modifier.height(12.dp))
-                                }
-
-                                OutlinedTextField(
-                                    value = email,
-                                    onValueChange = { email = it; authError = null },
-                                    label = { Text("Email Address") },
-                                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = CoralDark) },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("auth_email_input"),
-                                    shape = RoundedCornerShape(14.dp),
-                                )
-
-                                Spacer(Modifier.height(12.dp))
-
-                                OutlinedTextField(
-                                    value = password,
-                                    onValueChange = { password = it; authError = null },
-                                    label = { Text("Password (6+ chars)") },
-                                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = CoralDark) },
-                                    trailingIcon = {
-                                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                            Icon(
-                                                if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                contentDescription = "Toggle Password",
-                                                tint = Slate600,
-                                            )
-                                        }
-                                    },
-                                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                    singleLine = true,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("auth_password_input"),
-                                    shape = RoundedCornerShape(14.dp),
                                 )
 
                                 if (authError != null) {
@@ -277,62 +212,40 @@ fun OnboardingAuthScreen(
                                     )
                                 }
 
-                                Spacer(Modifier.height(20.dp))
+                                Spacer(Modifier.height(24.dp))
 
                                 AthleticPrimaryButton(
-                                    text = if (isBusy) "Authenticating..." else if (isSignUp) "Sign Up & Verify Link" else "Sign In",
-                                    icon = Icons.Default.CheckCircle,
-                                    enabled = !isBusy && email.contains("@") && password.length >= 6,
+                                    text = if (isBusy) "Signing In..." else "Continue with Google",
+                                    icon = Icons.Default.Security,
+                                    enabled = !isBusy,
                                     onClick = {
                                         isBusy = true
                                         authError = null
-                                        scope.launch {
-                                            try {
-                                                val auth = Firebase.auth
-                                                if (isSignUp) {
-                                                    auth.createUserWithEmailAndPassword(email.trim(), password).await()
-                                                    auth.currentUser?.sendEmailVerification()?.await()
-                                                } else {
-                                                    auth.signInWithEmailAndPassword(email.trim(), password).await()
-                                                }
+                                        onGoogleSignInClicked(
+                                            context = context,
+                                            credentialManager = credentialManager,
+                                            scope = scope,
+                                            onAuthSuccess = {
                                                 isBusy = false
                                                 onAuthSuccess()
                                                 if (!isModalFromSettings) {
                                                     step = OnboardingStep.PROFILE_SETUP
                                                 }
-                                            } catch (e: Exception) {
+                                            },
+                                            onAuthError = { err ->
                                                 isBusy = false
-                                                authError = e.localizedMessage ?: "Authentication failed."
+                                                authError = err
+                                            },
+                                            onAuthCancelled = {
+                                                isBusy = false
                                             }
-                                        }
+                                        )
                                     },
-                                    modifier = Modifier.testTag("email_auth_button"),
+                                    modifier = Modifier.testTag("google_signin_button"),
                                 )
 
-                                Spacer(Modifier.height(14.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = if (isSignUp) "Already have an account?" else "Need an account?",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = Slate600,
-                                    )
-                                    TextButton(onClick = { isSignUp = !isSignUp }) {
-                                        Text(
-                                            text = if (isSignUp) "Sign In" else "Sign Up",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = CoralDark,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-
                                 if (!isModalFromSettings) {
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(12.dp))
                                     TextButton(
                                         onClick = {
                                             onContinueGuest()
