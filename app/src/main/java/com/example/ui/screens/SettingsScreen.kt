@@ -85,7 +85,7 @@ import com.example.ui.theme.SurfaceWhite
 @Composable
 fun SettingsScreen(
     prefs: UserPreferences,
-    isSupabaseConfigured: Boolean = false,
+    isFirebaseSignedIn: Boolean = false,
     onOpenAuthFlow: () -> Unit,
     onToggleTwoFactor: (Boolean) -> Unit,
     onToggleBiometric: (Boolean) -> Unit,
@@ -164,13 +164,13 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (isSupabaseConfigured) {
-                            "Auth provider: Supabase Cloud Auth (HTTPS)"
+                        text = if (isFirebaseSignedIn) {
+                            "Auth provider: Firebase Auth & Firestore (HTTPS)"
                         } else {
-                            "Auth provider: Local demo mode (add SUPABASE_URL & SUPABASE_ANON_KEY in AI Studio Secrets)"
+                            "Auth provider: Offline-first local storage (Guest mode)"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isSupabaseConfigured) EmeraldDark else Slate600,
+                        color = if (isFirebaseSignedIn) EmeraldDark else Slate600,
                     )
 
                     Spacer(Modifier.height(12.dp))
@@ -201,10 +201,8 @@ fun SettingsScreen(
                         title = "Two-Factor Auth (2FA)",
                         subtitle = if (prefs.twoFactorEnabled && prefs.backupCode.isNotBlank()) {
                             "Backup code: ${prefs.backupCode}"
-                        } else if (isSupabaseConfigured) {
-                            "TOTP authenticator verified via Supabase"
                         } else {
-                            "Optional TOTP / backup code (local demo)"
+                            "Optional security / backup code"
                         },
                         checked = prefs.twoFactorEnabled,
                         onCheckedChange = onToggleTwoFactor,

@@ -20,11 +20,11 @@ import com.example.data.model.WeightUnit
 import com.example.data.model.WorkoutCatalog
 import com.example.data.model.WorkoutPlan
 import com.example.data.model.calculateMetCalories
-import com.example.data.remote.AuthResult
-import com.example.data.remote.SupabaseAuthService
-import com.example.data.remote.SupabaseSession
-import com.example.data.remote.TotpEnrollment
+import com.example.data.remote.UserProfileRepository
 import com.example.data.repository.FitPulseRepository
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,24 +99,23 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
     private val db = FitPulseDatabase.getInstance(application)
     private val prefsManager = PreferencesManager(application)
     private val repository = FitPulseRepository(db.fitPulseDao(), prefsManager)
+    private val userProfileRepository = UserProfileRepository(application)
     private val soundCueManager = SoundCueManager()
     private val voiceCoach = VoiceCoachManager(application)
-    val supabaseAuth = SupabaseAuthService()
 
-    private var activeSupabaseSession: SupabaseSession? = null
-    private val _supabaseBusy = MutableStateFlow(false)
-    val supabaseBusy: StateFlow<Boolean> = _supabaseBusy.asStateFlow()
+    private val _firebaseUser = MutableStateFlow<FirebaseUser?>(Firebase.auth.currentUser)
+    val firebaseUser: StateFlow<FirebaseUser?> = _firebaseUser.asStateFlow()
 
-    private val _supabaseError = MutableStateFlow<String?>(null)
-    val supabaseError: StateFlow<String?> = _supabaseError.asStateFlow()
-
-    private val _totpEnrollment = MutableStateFlow<TotpEnrollment?>(null)
-    val totpEnrollment: StateFlow<TotpEnrollment?> = _totpEnrollment.asStateFlow()
-
-    val isSupabaseConfigured: Boolean
-        get() = supabaseAuth.isConfigured
+    private val _cloudSyncError = MutableStateFlow<String?>(null)
+    val cloudSyncError: StateFlow<String?> = _cloudSyncError.asStateFlow()
 
     private var timerJob: Job? = null
+
+    init {
+        Firebase.auth.addAuthStateListener { auth ->
+            _firebaseUser.value = auth.currentUser
+        }
+    }
 
     private val coreFlow = combine(
         repository.userPreferences,
@@ -247,169 +246,36 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // --- Auth & Onboarding (Supabase + Offline Fallback) ---
-    fun clearSupabaseError() {
-        _supabaseError.value = null
-    }
-
-    fun startSupabaseSignUp(
-        name: String,
-        email: String,
-        password: String,
-        onProceedToOtp: () -> Unit,
-    ) {
-        if (!supabaseAuth.isConfigured) {
-            onProceedToOtp()
-            return
-        }
+    fun onGoogleSignInSuccess() {
         viewModelScope.launch {
-            _supabaseBusy.value = true
-            _supabaseError.value = null
-            when (val res = supabaseAuth.signUpWithEmail(name, email, password)) {
-                is AuthResult.Success -> {
-                    activeSupabaseSession = res.data
-                    _snackbarMessage.value = "Verification email sent to $email."
-                    onProceedToOtp()
-                }
-                is AuthResult.Error -> _supabaseError.value = res.message
+            val user = Firebase.auth.currentUser
+            if (user != null) {
+                val name = user.displayName ?: "Athlete"
+                val email = user.email ?: ""
+                repository.saveAccount(
+                    name = name,
+                    contact = email,
+                    channel = VerificationChannel.EMAIL,
+                    passwordRaw = "",
+                    verified = true,
+                    twoFactorEnabled = false,
+                    backupCode = "",
+                    biometricEnabled = mainState.value.prefs.biometricEnabled,
+                )
+                // Sync to firestore
+                val prefs = mainState.value.prefs
+                userProfileRepository.saveProfile(
+                    displayName = name,
+                    email = email,
+                    currentWeightKg = prefs.currentWeightKg,
+                    goalWeightKg = prefs.goalWeightKg,
+                    weightUnit = prefs.weightUnit,
+                    fitnessLevel = prefs.fitnessLevel,
+                    safetyAccepted = prefs.safetyAccepted,
+                )
             }
-            _supabaseBusy.value = false
-        }
-    }
-
-    fun startSupabaseSignIn(
-        email: String,
-        password: String,
-        onSuccess: (needsMfa: Boolean, factorId: String?) -> Unit,
-    ) {
-        if (!supabaseAuth.isConfigured) {
-            onSuccess(false, null)
-            return
-        }
-        viewModelScope.launch {
-            _supabaseBusy.value = true
-            _supabaseError.value = null
-            when (val res = supabaseAuth.signInWithEmail(email, password)) {
-                is AuthResult.Success -> {
-                    activeSupabaseSession = res.data
-                    val mfa = supabaseAuth.checkMfaRequired(res.data.accessToken)
-                    if (mfa is AuthResult.Success && mfa.data.needsSecondFactor) {
-                        onSuccess(true, mfa.data.totpFactorId)
-                    } else {
-                        repository.saveAccount(
-                            name = res.data.fullName.ifBlank { "Athlete" },
-                            contact = res.data.email,
-                            channel = VerificationChannel.EMAIL,
-                            passwordRaw = "",
-                            verified = true,
-                            twoFactorEnabled = false,
-                            backupCode = "",
-                            biometricEnabled = mainState.value.prefs.biometricEnabled,
-                        )
-                        _showAuthModalFromSettings.value = false
-                        _snackbarMessage.value = "Signed in with Supabase!"
-                        onSuccess(false, null)
-                    }
-                }
-                is AuthResult.Error -> _supabaseError.value = res.message
-            }
-            _supabaseBusy.value = false
-        }
-    }
-
-    fun verifySupabaseEmailOtp(
-        email: String,
-        token: String,
-        onVerified: () -> Unit,
-    ) {
-        if (!supabaseAuth.isConfigured) {
-            onVerified()
-            return
-        }
-        viewModelScope.launch {
-            _supabaseBusy.value = true
-            _supabaseError.value = null
-            when (val res = supabaseAuth.verifyEmailCode(email, token)) {
-                is AuthResult.Success -> {
-                    if (res.data != null) activeSupabaseSession = res.data
-                    onVerified()
-                }
-                is AuthResult.Error -> _supabaseError.value = res.message
-            }
-            _supabaseBusy.value = false
-        }
-    }
-
-    fun enrollSupabaseTotp() {
-        val token = activeSupabaseSession?.accessToken ?: return
-        if (!supabaseAuth.isConfigured) return
-        viewModelScope.launch {
-            _supabaseBusy.value = true
-            when (val res = supabaseAuth.enrollTotp2FA(token)) {
-                is AuthResult.Success -> _totpEnrollment.value = res.data
-                is AuthResult.Error -> _supabaseError.value = res.message
-            }
-            _supabaseBusy.value = false
-        }
-    }
-
-    fun verifySupabaseTotp(factorId: String, code: String, onSuccess: () -> Unit) {
-        val token = activeSupabaseSession?.accessToken ?: return
-        viewModelScope.launch {
-            _supabaseBusy.value = true
-            _supabaseError.value = null
-            when (val res = supabaseAuth.verifyTotpCode(token, factorId, code)) {
-                is AuthResult.Success -> {
-                    val updatedSession = res.data ?: activeSupabaseSession
-                    if (updatedSession != null) {
-                        activeSupabaseSession = updatedSession
-                        repository.saveAccount(
-                            name = updatedSession.fullName.ifBlank { "Athlete" },
-                            contact = updatedSession.email,
-                            channel = VerificationChannel.EMAIL,
-                            passwordRaw = "",
-                            verified = true,
-                            twoFactorEnabled = true,
-                            backupCode = mainState.value.prefs.backupCode,
-                            biometricEnabled = mainState.value.prefs.biometricEnabled,
-                        )
-                    }
-                    _totpEnrollment.value = null
-                    _showAuthModalFromSettings.value = false
-                    onSuccess()
-                }
-                is AuthResult.Error -> _supabaseError.value = res.message
-            }
-            _supabaseBusy.value = false
-        }
-    }
-
-    fun saveSimulatedAccount(
-        name: String,
-        contact: String,
-        channel: VerificationChannel,
-        passwordRaw: String,
-        twoFactorEnabled: Boolean,
-        backupCode: String,
-        biometricEnabled: Boolean,
-    ) {
-        viewModelScope.launch {
-            repository.saveAccount(
-                name = name,
-                contact = contact,
-                channel = channel,
-                passwordRaw = passwordRaw,
-                verified = true,
-                twoFactorEnabled = twoFactorEnabled,
-                backupCode = backupCode,
-                biometricEnabled = biometricEnabled,
-            )
             _showAuthModalFromSettings.value = false
-            _snackbarMessage.value = if (supabaseAuth.isConfigured) {
-                "Account verified via Supabase Auth."
-            } else {
-                "Account verified via ${channel.label} (local demo)."
-            }
+            _snackbarMessage.value = "Signed in successfully with Google!"
         }
     }
 
@@ -438,6 +304,18 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
                 fitnessLevel = fitnessLevel,
                 safetyAccepted = true,
             )
+            val user = Firebase.auth.currentUser
+            if (user != null) {
+                userProfileRepository.saveProfile(
+                    displayName = name,
+                    email = user.email,
+                    currentWeightKg = currentWeightKg,
+                    goalWeightKg = goalWeightKg,
+                    weightUnit = weightUnit,
+                    fitnessLevel = fitnessLevel,
+                    safetyAccepted = true,
+                )
+            }
             _selectedTab.value = MainTab.WORKOUTS
         }
     }
@@ -508,9 +386,9 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
 
     fun signOutToGuest() {
         viewModelScope.launch {
-            supabaseAuth.signOut(activeSupabaseSession?.accessToken)
-            activeSupabaseSession = null
-            _totpEnrollment.value = null
+            try {
+                Firebase.auth.signOut()
+            } catch (_: Exception) {}
             repository.preferencesManager.signOutToGuest()
             _snackbarMessage.value = "Switched to Offline Guest mode."
         }
@@ -599,7 +477,6 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
 
     fun startOrToggleTimer() {
         val current = _timerState.value
-        val prefs = mainState.value.prefs
         when (current.phase) {
             TimerPhase.IDLE -> selectPlanForTimer(current.activePlan, autoStart = true, openFullScreen = true)
             TimerPhase.COMPLETE -> selectPlanForTimer(current.activePlan, autoStart = true, openFullScreen = true)
@@ -682,7 +559,6 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
                 val newWorkElapsed = if (current.phase == TimerPhase.WORK) current.elapsedWorkSeconds + 1 else current.elapsedWorkSeconds
                 val newTotalElapsed = current.elapsedTotalSeconds + 1
 
-                // Halfway voice prompt during WORK
                 var halfwayDone = current.halfwayAnnounced
                 if (current.phase == TimerPhase.WORK && !halfwayDone &&
                     current.totalPhaseSeconds >= 20 &&
@@ -692,7 +568,6 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
                     if (prefs.voiceCoachEnabled) voiceCoach.speak("Halfway there, keep breathing!")
                 }
 
-                // Final 3-2-1 countdown cues
                 if (nextRemaining in 1..3) {
                     if (prefs.soundEnabled) soundCueManager.playCountdownTick()
                     if (prefs.voiceCoachEnabled) voiceCoach.speak("$nextRemaining", flush = true)

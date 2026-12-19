@@ -86,8 +86,6 @@ fun FitPulseApp(viewModel: FitPulseViewModel = viewModel()) {
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val firebaseUser by viewModel.firebaseUser.collectAsStateWithLifecycle()
     val cloudSyncError by viewModel.cloudSyncError.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val credentialManager = remember(context) { CredentialManager.create(context) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(snackbarMessage) {
@@ -288,9 +286,10 @@ fun FitPulseApp(viewModel: FitPulseViewModel = viewModel()) {
                                 MainTab.SETTINGS -> SettingsScreen(
                                     prefs = uiState.prefs,
                                     isFirebaseSignedIn = firebaseUser != null,
-                                    firebaseUserEmail = firebaseUser?.email,
                                     onOpenAuthFlow = viewModel::openAuthFlowFromSettings,
-                                    onSignOutToGuest = { viewModel.signOutToGuest(credentialManager) },
+                                    onToggleTwoFactor = { enabled -> viewModel.setTwoFactorEnabled(enabled) },
+                                    onToggleBiometric = { enabled -> viewModel.setBiometricEnabled(enabled) },
+                                    onSignOutToGuest = viewModel::signOutToGuest,
                                     onSetWeightUnit = viewModel::setWeightUnit,
                                     onSetWorkDuration = viewModel::setWorkDuration,
                                     onSetRestDuration = viewModel::setRestDuration,

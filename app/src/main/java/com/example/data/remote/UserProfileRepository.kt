@@ -2,7 +2,6 @@ package com.example.data.remote
 
 import android.content.Context
 import androidx.annotation.Keep
-import com.example.R
 import com.example.data.model.FitnessLevel
 import com.example.data.model.WeightUnit
 import com.google.firebase.Firebase
@@ -51,15 +50,11 @@ class UserProfileRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth,
 ) {
-    constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
-    )
+    constructor(context: Context) : this(FirebaseFirestore.getInstance())
 
     private fun requireUserId(): String =
         auth.currentUser?.uid
-            ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
+            ?: throw IllegalStateException("User must be signed in before accessing Firestore.")
 
     fun observeProfile(userId: String): Flow<FirestoreUserProfile?> = flow {
         val uid = auth.currentUser?.uid
