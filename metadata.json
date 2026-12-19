@@ -1,0 +1,6 @@
+{
+  "name": "FitPulse",
+  "description": "Home weight loss workouts, interval timer, and weight progress tracker designed for offline-first training.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

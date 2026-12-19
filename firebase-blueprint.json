@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private fitness profile synced for a signed-in Google user while workout logs, timer settings, weigh-ins, water intake, and custom routines remain offline-first locally.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching request.auth.uid."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Athlete display name (1-80 characters)."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Optional Google account email address (max 254 characters)."
+        },
+        "currentWeightKg": {
+          "type": "number",
+          "description": "Current body weight stored in kilograms (25-300)."
+        },
+        "goalWeightKg": {
+          "type": "number",
+          "description": "Target body weight stored in kilograms (25-300)."
+        },
+        "weightUnit": {
+          "type": "string",
+          "enum": ["KG", "LBS"],
+          "description": "Preferred display unit for weight."
+        },
+        "fitnessLevel": {
+          "type": "string",
+          "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"],
+          "description": "Selected workout intensity level."
+        },
+        "safetyAccepted": {
+          "type": "boolean",
+          "description": "Whether the user accepted the warm-up and healthcare disclaimer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp; clients must submit FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp; clients must submit FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "currentWeightKg",
+        "goalWeightKg",
+        "weightUnit",
+        "fitnessLevel",
+        "safetyAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Strictly private user profile document owned by request.auth.uid."
+    }
+  }
+}

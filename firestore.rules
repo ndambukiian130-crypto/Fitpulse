@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+             (data.currentWeightKg is number && data.currentWeightKg >= 25 && data.currentWeightKg <= 300) &&
+             (data.goalWeightKg is number && data.goalWeightKg >= 25 && data.goalWeightKg <= 300) &&
+             (data.weightUnit in ['KG', 'LBS']) &&
+             (data.fitnessLevel in ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']) &&
+             (data.safetyAccepted is bool);
+    }
+
+    match /users/{userId} {
+      // Strictly private PII isolation: owner get only, no collection listing
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'displayName',
+                         'currentWeightKg',
+                         'goalWeightKg',
+                         'weightUnit',
+                         'fitnessLevel',
+                         'safetyAccepted',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'displayName',
+                         'email',
+                         'currentWeightKg',
+                         'goalWeightKg',
+                         'weightUnit',
+                         'fitnessLevel',
+                         'safetyAccepted',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName',
+                         'email',
+                         'currentWeightKg',
+                         'goalWeightKg',
+                         'weightUnit',
+                         'fitnessLevel',
+                         'safetyAccepted',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+  }
+}

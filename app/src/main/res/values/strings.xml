@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">FitPulse</string>
+    <string name="brand_tagline">Home Weight Loss &amp; Timer</string>
+    <string name="disclaimer_text">Warm up before every session. Consult a healthcare professional before starting any new exercise program.</string>
+    <string name="disclaimer_cta">I Understand &amp; Start</string>
+    <string name="nav_workouts">Workouts</string>
+    <string name="nav_timer">Timer</string>
+    <string name="nav_progress">Progress</string>
+    <string name="nav_settings">Settings</string>
+    <string name="privacy_policy_title">Privacy &amp; Local Storage</string>
+</resources>
