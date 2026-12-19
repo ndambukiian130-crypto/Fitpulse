@@ -1,12 +1,8 @@
 package com.example.ui.screens
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,24 +11,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Security
@@ -42,63 +33,41 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import com.example.R
-import com.example.auth.onGoogleSignInClicked
 import com.example.data.model.FitnessLevel
 import com.example.data.model.UserPreferences
 import com.example.data.model.WeightUnit
 import com.example.ui.components.AnimatedHeroShowcase
-import com.example.ui.components.AthleticOutlinedButton
 import com.example.ui.components.AthleticPrimaryButton
 import com.example.ui.components.StatusPill
-import com.example.ui.theme.AmberGold
 import com.example.ui.theme.AmberSoft
 import com.example.ui.theme.CoralDark
-import com.example.ui.theme.CoralPrimary
 import com.example.ui.theme.CoralSoft
-import com.example.ui.theme.EmeraldAccent
 import com.example.ui.theme.EmeraldDark
 import com.example.ui.theme.EmeraldSoft
-import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.RedAlert
-import com.example.ui.theme.Slate100
-import com.example.ui.theme.Slate200
-import com.example.ui.theme.Slate50
-import com.example.ui.theme.Slate500
 import com.example.ui.theme.Slate600
 import com.example.ui.theme.Slate900
 import com.example.ui.theme.SurfaceWhite
@@ -119,7 +88,7 @@ fun OnboardingAuthScreen(
     isModalFromSettings: Boolean,
     isFirebaseSignedIn: Boolean = false,
     firebaseUserEmail: String? = null,
-    onGoogleSignInSuccess: () -> Unit,
+    onAuthSuccess: () -> Unit,
     onContinueGuest: () -> Unit,
     onCompleteOnboarding: (
         name: String,
@@ -140,8 +109,6 @@ fun OnboardingAuthScreen(
     var authError by remember { mutableStateOf<String?>(null) }
     var isBusy by remember { mutableStateOf(false) }
 
-    val context = LocalContext.current
-    val credentialManager = remember(context) { CredentialManager.create(context) }
     val scope = rememberCoroutineScope()
 
     BackHandler(enabled = step != OnboardingStep.AUTH && !isModalFromSettings) {
@@ -162,14 +129,12 @@ fun OnboardingAuthScreen(
             )
             .safeDrawingPadding()
     ) {
-        // Classy Hero Visual Showcase in Background
         AnimatedHeroShowcase(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = 200.dp)
         )
 
-        // Dark-to-light gradient scrim
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -226,14 +191,14 @@ fun OnboardingAuthScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 StatusPill(
-                                    text = "FITPULSE ATHLETICS",
+                                    text = "FIREBASE AUTH",
                                     icon = Icons.Default.Security,
                                     containerColor = EmeraldSoft,
                                     contentColor = EmeraldDark,
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Text(
-                                    text = if (isSignUp) "Create Your Account" else "Welcome Back",
+                                    text = if (isSignUp) "Create Account" else "Sign In",
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = Slate900,
                                     fontWeight = FontWeight.Bold,
@@ -241,7 +206,7 @@ fun OnboardingAuthScreen(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Home Weight Loss & Interval Timer",
+                                    text = "Email & Password Authentication",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Slate600,
                                     textAlign = TextAlign.Center,
@@ -315,7 +280,7 @@ fun OnboardingAuthScreen(
                                 Spacer(Modifier.height(20.dp))
 
                                 AthleticPrimaryButton(
-                                    text = if (isBusy) "Authenticating..." else if (isSignUp) "Sign Up with Email" else "Sign In with Email",
+                                    text = if (isBusy) "Authenticating..." else if (isSignUp) "Sign Up & Verify Link" else "Sign In",
                                     icon = Icons.Default.CheckCircle,
                                     enabled = !isBusy && email.contains("@") && password.length >= 6,
                                     onClick = {
@@ -331,7 +296,7 @@ fun OnboardingAuthScreen(
                                                     auth.signInWithEmailAndPassword(email.trim(), password).await()
                                                 }
                                                 isBusy = false
-                                                onGoogleSignInSuccess()
+                                                onAuthSuccess()
                                                 if (!isModalFromSettings) {
                                                     step = OnboardingStep.PROFILE_SETUP
                                                 }
@@ -342,28 +307,6 @@ fun OnboardingAuthScreen(
                                         }
                                     },
                                     modifier = Modifier.testTag("email_auth_button"),
-                                )
-
-                                Spacer(Modifier.height(12.dp))
-
-                                AthleticOutlinedButton(
-                                    text = "Continue with Google",
-                                    icon = Icons.Default.Security,
-                                    onClick = {
-                                        onGoogleSignInClicked(
-                                            context = context,
-                                            credentialManager = credentialManager,
-                                            scope = scope,
-                                            onAuthSuccess = {
-                                                onGoogleSignInSuccess()
-                                                if (!isModalFromSettings) {
-                                                    step = OnboardingStep.PROFILE_SETUP
-                                                }
-                                            },
-                                            onAuthError = { err -> authError = err },
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("google_signin_button"),
                                 )
 
                                 Spacer(Modifier.height(14.dp))

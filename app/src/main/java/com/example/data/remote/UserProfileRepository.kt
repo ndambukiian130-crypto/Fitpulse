@@ -50,7 +50,25 @@ class UserProfileRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth,
 ) {
-    constructor(context: Context) : this(FirebaseFirestore.getInstance())
+    constructor(context: Context) : this(
+        run {
+            val dbId = try {
+                val resId = context.applicationContext.resources.getIdentifier(
+                    "firestore_database_id",
+                    "string",
+                    context.applicationContext.packageName,
+                )
+                if (resId != 0) context.applicationContext.getString(resId) else null
+            } catch (_: Exception) {
+                null
+            }
+            if (!dbId.isNullOrBlank()) {
+                FirebaseFirestore.getInstance(dbId)
+            } else {
+                FirebaseFirestore.getInstance()
+            }
+        }
+    )
 
     private fun requireUserId(): String =
         auth.currentUser?.uid

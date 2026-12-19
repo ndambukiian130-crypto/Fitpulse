@@ -87,8 +87,6 @@ fun SettingsScreen(
     prefs: UserPreferences,
     isFirebaseSignedIn: Boolean = false,
     onOpenAuthFlow: () -> Unit,
-    onToggleTwoFactor: (Boolean) -> Unit,
-    onToggleBiometric: (Boolean) -> Unit,
     onSignOutToGuest: () -> Unit,
     onSetWeightUnit: (WeightUnit) -> Unit,
     onSetWorkDuration: (Int) -> Unit,
@@ -194,31 +192,6 @@ fun SettingsScreen(
                     HorizontalDivider(color = Slate200)
                     Spacer(Modifier.height(8.dp))
 
-                    SettingsSwitchRow(
-                        icon = Icons.Default.Security,
-                        iconBg = EmeraldSoft,
-                        iconTint = EmeraldDark,
-                        title = "Two-Factor Auth (2FA)",
-                        subtitle = if (prefs.twoFactorEnabled && prefs.backupCode.isNotBlank()) {
-                            "Backup code: ${prefs.backupCode}"
-                        } else {
-                            "Optional security / backup code"
-                        },
-                        checked = prefs.twoFactorEnabled,
-                        onCheckedChange = onToggleTwoFactor,
-                        testTag = "settings_2fa_switch",
-                    )
-
-                    SettingsSwitchRow(
-                        icon = Icons.Default.Fingerprint,
-                        iconBg = CoralSoft,
-                        iconTint = CoralDark,
-                        title = "Biometric Unlock",
-                        subtitle = "Local preference (Credential Manager Passkey ready)",
-                        checked = prefs.biometricEnabled,
-                        onCheckedChange = onToggleBiometric,
-                        testTag = "settings_biometric_switch",
-                    )
                 }
             }
         }

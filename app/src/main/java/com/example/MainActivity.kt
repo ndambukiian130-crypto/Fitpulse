@@ -42,10 +42,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.FitPulseViewModel
@@ -121,7 +119,7 @@ fun FitPulseApp(viewModel: FitPulseViewModel = viewModel()) {
             isModalFromSettings = showAuthModal && uiState.prefs.isOnboarded,
             isFirebaseSignedIn = firebaseUser != null,
             firebaseUserEmail = firebaseUser?.email,
-            onGoogleSignInSuccess = viewModel::onGoogleSignInSuccess,
+            onAuthSuccess = viewModel::onAuthSuccess,
             onContinueGuest = viewModel::continueAsGuest,
             onCompleteOnboarding = viewModel::completeOnboarding,
             onDismissModal = viewModel::closeAuthFlowFromSettings,
@@ -287,8 +285,6 @@ fun FitPulseApp(viewModel: FitPulseViewModel = viewModel()) {
                                     prefs = uiState.prefs,
                                     isFirebaseSignedIn = firebaseUser != null,
                                     onOpenAuthFlow = viewModel::openAuthFlowFromSettings,
-                                    onToggleTwoFactor = { enabled -> viewModel.setTwoFactorEnabled(enabled) },
-                                    onToggleBiometric = { enabled -> viewModel.setBiometricEnabled(enabled) },
                                     onSignOutToGuest = viewModel::signOutToGuest,
                                     onSetWeightUnit = viewModel::setWeightUnit,
                                     onSetWorkDuration = viewModel::setWorkDuration,

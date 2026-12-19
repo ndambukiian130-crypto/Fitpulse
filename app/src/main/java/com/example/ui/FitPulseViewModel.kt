@@ -246,7 +246,7 @@ class FitPulseViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun onGoogleSignInSuccess() {
+    fun onAuthSuccess() {
         viewModelScope.launch {
             val user = Firebase.auth.currentUser
             if (user != null) {
